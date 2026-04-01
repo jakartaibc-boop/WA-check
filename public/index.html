@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="WhatsApp Bulk Verifier — Verify MSISDN registrations on WhatsApp at scale">
+  <title>WhatsApp Bulk Verifier</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app">
+    <!-- Header -->
+    <header class="header">
+      <div class="header-inner">
+        <div class="logo">
+          <div class="logo-icon">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/>
+            </svg>
+          </div>
+          <h1>WhatsApp Bulk Verifier</h1>
+        </div>
+        <div class="status-badge" id="statusBadge">
+          <span class="status-dot"></span>
+          <span id="statusText">Initializing…</span>
+        </div>
+      </div>
+    </header>
+
+    <main class="main">
+      <!-- Phase 1: QR Authentication -->
+      <section id="phaseQR" class="phase active">
+        <div class="card qr-card">
+          <div class="card-header">
+            <h2>🔐 Connect WhatsApp</h2>
+            <p>Scan the QR code below with your secondary WhatsApp device to begin.</p>
+          </div>
+          <div class="qr-container" id="qrContainer">
+            <div class="qr-loading">
+              <div class="spinner"></div>
+              <p>Generating QR Code…</p>
+            </div>
+          </div>
+          <div class="qr-help">
+            <p>Open WhatsApp → <strong>Linked Devices</strong> → <strong>Link a Device</strong> → Scan</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Phase 2: Upload -->
+      <section id="phaseUpload" class="phase">
+        <div class="card upload-card">
+          <div class="card-header">
+            <h2>📁 Upload MSISDN File</h2>
+            <p>Upload a <code>.csv</code> or <code>.txt</code> file containing phone numbers (one per line, e.g. <code>628xxx</code>).</p>
+          </div>
+          <div class="upload-zone" id="uploadZone">
+            <div class="upload-icon">
+              <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                <polyline points="17 8 12 3 7 8"/>
+                <line x1="12" y1="3" x2="12" y2="15"/>
+              </svg>
+            </div>
+            <p class="upload-text">Drag & drop your file here, or <span class="upload-browse">browse</span></p>
+            <p class="upload-hint">Max 50,000 numbers • .csv or .txt</p>
+            <input type="file" id="fileInput" accept=".csv,.txt" hidden>
+          </div>
+          <div class="file-info" id="fileInfo" style="display:none;">
+            <span id="fileName"></span>
+            <button class="btn-icon" id="removeFile" title="Remove file">✕</button>
+          </div>
+          <button class="btn btn-primary" id="uploadBtn" disabled>
+            <span>Start Verification</span>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+          </button>
+          <div class="upload-error" id="uploadError" style="display:none;"></div>
+        </div>
+      </section>
+
+      <!-- Phase 3: Dashboard -->
+      <section id="phaseDashboard" class="phase">
+        <!-- Counters -->
+        <div class="counters">
+          <div class="counter-card counter-total">
+            <div class="counter-label">Total Processed</div>
+            <div class="counter-value" id="counterTotal">0</div>
+            <div class="counter-sub" id="counterProgress"></div>
+          </div>
+          <div class="counter-card counter-yes">
+            <div class="counter-label">Having WhatsApp</div>
+            <div class="counter-value" id="counterYes">0</div>
+            <div class="counter-icon">✅</div>
+          </div>
+          <div class="counter-card counter-no">
+            <div class="counter-label">Not on WhatsApp</div>
+            <div class="counter-value" id="counterNo">0</div>
+            <div class="counter-icon">❌</div>
+          </div>
+        </div>
+
+        <!-- Status bar -->
+        <div class="delay-bar" id="delayBar" style="display:none;">
+          <div class="delay-spinner"></div>
+          <span id="delayText"></span>
+        </div>
+
+        <!-- Results table -->
+        <div class="card results-card">
+          <div class="card-header results-header">
+            <h2>📊 Results <span class="recent-tag">Latest 100</span></h2>
+            <button class="btn btn-export" id="exportBtn">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                <polyline points="7 10 12 15 17 10"/>
+                <line x1="12" y1="15" x2="12" y2="3"/>
+              </svg>
+              Export Full CSV
+            </button>
+          </div>
+          <div class="table-wrap">
+            <table id="resultsTable">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>MSISDN Number</th>
+                  <th>WhatsApp</th>
+                </tr>
+              </thead>
+              <tbody id="resultsBody"></tbody>
+            </table>
+            <div class="table-empty" id="tableEmpty">
+              <p>Results will appear here as numbers are verified…</p>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+  (function() {
+    // ─── DOM refs ───
+    const phaseQR        = document.getElementById('phaseQR');
+    const phaseUpload    = document.getElementById('phaseUpload');
+    const phaseDashboard = document.getElementById('phaseDashboard');
+    const statusBadge    = document.getElementById('statusBadge');
+    const statusText     = document.getElementById('statusText');
+    const qrContainer    = document.getElementById('qrContainer');
+    const uploadZone     = document.getElementById('uploadZone');
+    const fileInput      = document.getElementById('fileInput');
+    const fileInfo       = document.getElementById('fileInfo');
+    const fileName       = document.getElementById('fileName');
+    const removeFileBtn  = document.getElementById('removeFile');
+    const uploadBtn      = document.getElementById('uploadBtn');
+    const uploadError    = document.getElementById('uploadError');
+    const counterTotal   = document.getElementById('counterTotal');
+    const counterYes     = document.getElementById('counterYes');
+    const counterNo      = document.getElementById('counterNo');
+    const counterProgress= document.getElementById('counterProgress');
+    const delayBar       = document.getElementById('delayBar');
+    const delayText      = document.getElementById('delayText');
+    const resultsBody    = document.getElementById('resultsBody');
+    const tableEmpty     = document.getElementById('tableEmpty');
+    const exportBtn      = document.getElementById('exportBtn');
+
+    let selectedFile = null;
+    let totalNumbers = 0;
+
+    // ─── Phase switching ───
+    function showPhase(phase) {
+      [phaseQR, phaseUpload, phaseDashboard].forEach(p => p.classList.remove('active'));
+      phase.classList.add('active');
+    }
+
+    function setStatus(text, type) {
+      statusText.textContent = text;
+      statusBadge.className = 'status-badge status-' + type;
+    }
+
+    // ─── Phase 1: QR SSE ───
+    const qrSource = new EventSource('/qr');
+    qrSource.onmessage = (e) => {
+      const msg = JSON.parse(e.data);
+      if (msg.type === 'qr') {
+        qrContainer.innerHTML = `<img src="${msg.data}" alt="QR Code" class="qr-image">`;
+        setStatus('Scan QR Code', 'warning');
+      } else if (msg.type === 'authenticated') {
+        qrSource.close();
+        setStatus('Connected', 'success');
+        showPhase(phaseUpload);
+      }
+    };
+
+    // ─── Phase 2: File upload ───
+    uploadZone.addEventListener('click', () => fileInput.click());
+
+    uploadZone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      uploadZone.classList.add('dragover');
+    });
+    uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('dragover'));
+    uploadZone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      uploadZone.classList.remove('dragover');
+      if (e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]);
+    });
+
+    fileInput.addEventListener('change', () => {
+      if (fileInput.files.length) handleFile(fileInput.files[0]);
+    });
+
+    function handleFile(file) {
+      const ext = file.name.split('.').pop().toLowerCase();
+      if (!['csv','txt'].includes(ext)) {
+        showError('Please select a .csv or .txt file.');
+        return;
+      }
+      selectedFile = file;
+      fileName.textContent = `${file.name} (${(file.size / 1024).toFixed(1)} KB)`;
+      fileInfo.style.display = 'flex';
+      uploadZone.style.display = 'none';
+      uploadBtn.disabled = false;
+      uploadError.style.display = 'none';
+    }
+
+    removeFileBtn.addEventListener('click', () => {
+      selectedFile = null;
+      fileInput.value = '';
+      fileInfo.style.display = 'none';
+      uploadZone.style.display = '';
+      uploadBtn.disabled = true;
+    });
+
+    function showError(msg) {
+      uploadError.textContent = msg;
+      uploadError.style.display = 'block';
+    }
+
+    uploadBtn.addEventListener('click', async () => {
+      if (!selectedFile) return;
+      uploadBtn.disabled = true;
+      uploadBtn.innerHTML = '<div class="btn-spinner"></div> Uploading…';
+      uploadError.style.display = 'none';
+
+      const form = new FormData();
+      form.append('file', selectedFile);
+
+      try {
+        const res = await fetch('/upload', { method: 'POST', body: form });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Upload failed');
+
+        // Switch to dashboard & start stream
+        showPhase(phaseDashboard);
+        setStatus('Processing', 'processing');
+        startStream();
+      } catch (err) {
+        showError(err.message);
+        uploadBtn.disabled = false;
+        uploadBtn.innerHTML = '<span>Start Verification</span>';
+      }
+    });
+
+    // ─── Phase 3: Dashboard SSE ───
+    function startStream() {
+      const source = new EventSource('/stream');
+      source.onmessage = (e) => {
+        const msg = JSON.parse(e.data);
+
+        if (msg.type === 'init') {
+          updateCounters(msg.counters);
+        }
+        else if (msg.type === 'started') {
+          totalNumbers = msg.totalNumbers;
+          counterProgress.textContent = `of ${totalNumbers.toLocaleString()} numbers`;
+        }
+        else if (msg.type === 'result') {
+          updateCounters(msg.counters);
+          addTableRow(msg.msisdn, msg.registered);
+          tableEmpty.style.display = 'none';
+        }
+        else if (msg.type === 'delay') {
+          delayBar.style.display = 'flex';
+          if (msg.delayType === 'micro') {
+            delayText.textContent = `Waiting ${(msg.delayMs / 1000).toFixed(1)}s before next check…`;
+          } else if (msg.delayType === 'batch') {
+            delayText.textContent = `Batch pause #${msg.batchNumber}: resting ${(msg.delayMs / 60000).toFixed(1)} min to avoid ban…`;
+          }
+        }
+        else if (msg.type === 'complete') {
+          updateCounters(msg.counters);
+          delayBar.style.display = 'none';
+          setStatus('Complete', 'success');
+          source.close();
+        }
+        else if (msg.type === 'error') {
+          setStatus('Error', 'error');
+          delayBar.style.display = 'none';
+        }
+      };
+    }
+
+    function updateCounters(c) {
+      animateCounter(counterTotal, c.total);
+      animateCounter(counterYes, c.yes);
+      animateCounter(counterNo, c.no);
+    }
+
+    function animateCounter(el, target) {
+      const current = parseInt(el.textContent.replace(/,/g, '')) || 0;
+      if (current === target) return;
+      el.textContent = target.toLocaleString();
+      el.classList.add('counter-bump');
+      setTimeout(() => el.classList.remove('counter-bump'), 300);
+    }
+
+    function addTableRow(msisdn, registered) {
+      const row = resultsBody.insertRow(0);
+      const count = parseInt(counterTotal.textContent.replace(/,/g, '')) || 0;
+      row.innerHTML = `
+        <td>${count}</td>
+        <td class="msisdn">${msisdn}</td>
+        <td><span class="badge badge-${registered === 'Y' ? 'yes' : registered === 'N' ? 'no' : 'error'}">${registered}</span></td>
+      `;
+      row.classList.add('row-enter');
+
+      // DOM memory limit: keep only latest 100 rows
+      while (resultsBody.rows.length > 100) {
+        resultsBody.deleteRow(resultsBody.rows.length - 1);
+      }
+    }
+
+    // ─── Export ───
+    exportBtn.addEventListener('click', () => {
+      window.location.href = '/export';
+    });
+  })();
+  </script>
+</body>
+</html>
