@@ -1,0 +1,9 @@
+# Fly.io ignore — same as .gitignore
+node_modules/
+uploads/
+results/
+.wwebjs_auth/
+.wwebjs_cache/
+*.log
+.env
+.git/

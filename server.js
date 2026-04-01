@@ -8,7 +8,7 @@ const QRCode = require('qrcode');
 const { Client, LocalAuth } = require('whatsapp-web.js');
 
 const app = express();
-const PORT = 3000;
+const PORT = process.env.PORT || 3000;
 
 // ─── Ensure directories ───
 const UPLOAD_DIR = path.join(__dirname, 'uploads');
@@ -57,6 +57,7 @@ function initWhatsApp() {
     authStrategy: new LocalAuth({ dataPath: path.join(__dirname, '.wwebjs_auth') }),
     puppeteer: {
       headless: true,
+      executablePath: process.env.PUPPETEER_EXECUTABLE_PATH || undefined,
       args: [
         '--no-sandbox',
         '--disable-setuid-sandbox',
@@ -217,7 +218,7 @@ async function processFile(filePath) {
   }
 
   // Clean up uploaded file
-  fs.unlink(filePath, () => {});
+  fs.unlink(filePath, () => { });
 
   console.log(`[Process] Found ${numbers.length} numbers to check.`);
   broadcastStatus('started', { totalNumbers: numbers.length });
